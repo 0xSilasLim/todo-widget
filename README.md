@@ -46,10 +46,10 @@ chmod +x Todo-Widget-x86_64.AppImage
 Ubuntu 24.04 若提示缺少 FUSE，可安装 `libfuse2t64`，或使用 `./Todo-Widget-x86_64.AppImage --appimage-extract-and-run`。便携包同样需要桌面的 WebKitGTK、`libpulse0` 和 XWayland；优先使用 `.deb` 可自动处理依赖。
 
 1. 下载上面的安装包，或前往 [Releases](https://github.com/0xSilasLim/todo-widget/releases) 选择版本。
-2. 双击安装包完成安装，再从开始菜单打开 **Todo Widget**。
+2. Windows 双击安装包后从开始菜单打开；Ubuntu 安装 `.deb` 后从 GNOME 应用列表打开 **Todo Widget**。
 3. 首次启动时，窗口默认出现在主屏工作区右上角，尺寸为 320 × 420 逻辑像素，顶部和右侧各留 16 逻辑像素。
 
-更新时先退出正在运行的 Widget，再运行新安装包。免安装版替换原 EXE 即可。两种版本共用当前用户的本地数据目录，更新前也可以按下文说明备份数据。
+更新时先退出正在运行的 Widget，再安装新版本。Windows 免安装版替换原 EXE，Linux 便携版替换 AppImage。同一平台的安装版与便携版共用当前用户的本地数据目录，更新前也可以按下文说明备份数据。
 
 发布文件目前未进行代码签名，Windows 可能显示发布者未知。请从本仓库的 Release 页面获取文件。
 
@@ -72,7 +72,7 @@ Ubuntu 24.04 若提示缺少 FUSE，可安装 `libfuse2t64`，或使用 `./Todo-
 | 完成 | 勾选任务后，自动从“待完成”移入“已完成”；当前页保持不变。 |
 | 查看 / 恢复已完成任务 | 点击“已完成”页签；取消任务勾选可恢复到“待完成”，保留正文、截止时间与提醒设置。 |
 | 永久删除已完成任务 | 在“已完成”中悬停或聚焦任务，点击出现的垃圾桶，再点击“永久删除”。取消或按 Esc 会保留任务。 |
-| 查看截止时间 | 已设置的 DDL 在正文下方靠右显示，按 Windows 本地时间显示到分钟，悬停查看完整时间和截止倒计时。 |
+| 查看截止时间 | 已设置的 DDL 在正文下方靠右显示，按系统本地时间显示到分钟，悬停查看完整时间和截止倒计时。 |
 | 设置 DDL | 添加任务后，悬停 / 聚焦该任务并点击铅笔；选择本地日期和时间。只选日期默认 23:59。已设置的截止时间始终显示。 |
 | 修改 / 清除 DDL | 点击卡片上的 DDL 或铅笔，保存修改；“清除 DDL”后保存即可取消截止时间。 |
 | 设置提醒时间 | 添加任务后，悬停 / 聚焦该任务并点击正文末尾的铃铛；选择日期与时分，保存后在指定时间提醒一次。无需设置 DDL。已设置时使用响铃图标和强调状态，悬停查看时间和状态。 |
@@ -146,7 +146,7 @@ npm run desktop:build -- --ci -- --locked
 npm run release:prepare
 ```
 
-Tauri 原始产物位于 `src-tauri/target/release/`；`release:prepare` 会检查前后端版本一致性，并将安装包、免安装 EXE 和 `SHA256SUMS.txt` 整理到 `release/`。
+Tauri 原始产物位于 `src-tauri/target/release/`；`release:prepare` 会检查前后端版本一致性，并将当前平台的安装包、便携包和 `SHA256SUMS.txt` 整理到 `release/`。Windows 生成 NSIS 安装包与 EXE，Linux 生成 `.deb` 与 AppImage。
 
 `npm run dev` 仅用于浏览器预览界面。任务读取和保存需要原生 Tauri 环境；浏览器预览不会另建 localStorage 数据源。
 
@@ -177,12 +177,12 @@ npm run test:single-instance
 
 1. 更新 `package.json` / `package-lock.json`、`src-tauri/Cargo.toml` / `Cargo.lock` 和 `src-tauri/tauri.conf.json` 中的版本。
 2. 更新 [RELEASE_NOTES.md](RELEASE_NOTES.md)，提交改动。
-3. 推送分支和相应版本标签。例如下一版本为 `0.4.1` 时：
+3. 推送分支和相应版本标签。例如下一版本为 `0.11.1` 时：
 
 ```powershell
 git push origin main
-git tag v0.4.1
-git push origin v0.4.1
+git tag v0.11.1
+git push origin v0.11.1
 ```
 
 标签必须与应用版本一致。工作流使用 GitHub 自带的 `GITHUB_TOKEN` 发布，无需配置额外的发布 Token。构建失败时不会创建 Release。

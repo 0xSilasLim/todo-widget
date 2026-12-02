@@ -157,7 +157,9 @@ try:
     # WebKitWebDriver launches Wry's automation-enabled GTK view directly.
     # This is the same native driver/capability used by tauri-driver, without
     # the extra HTTP proxy between the test client and WebKitGTK.
-    server = subprocess.Popen(['WebKitWebDriver', '--port=4445', '--host=127.0.0.1'],
+    server = subprocess.Popen(['strace', '-ff', '-s', '200', '-e', 'trace=process,network',
+                               '-o', str(OUT / 'driver-trace'),
+                               'WebKitWebDriver', '--port=4445', '--host=127.0.0.1'],
                               env=env, stdout=log, stderr=log)
     def ready():
         with socket.create_connection(('127.0.0.1', 4445), timeout=1):
@@ -256,6 +258,8 @@ try:
 except Exception as error:
     REPORT['passed'] = False
     REPORT['errors'].append(repr(error))
+    REPORT['driverExitCode'] = None if server is None else server.poll()
+    (OUT / 'processes.log').write_text(command('ps', '-ef'))
     if driver.session:
         try:
             driver.screenshot('failure.png')

@@ -92,9 +92,11 @@ Windows 11 安装版和免安装版继续提供。Linux 自动化使用 Ubuntu 2
 
 - **Todo-Widget-x64-setup.exe**：推荐，运行后按提示安装，从开始菜单打开 Todo Widget。
 - **todo-widget.exe**：免安装版，下载后直接运行。
-- **SHA256SUMS.txt**：安装包与免安装 EXE 的 SHA-256 校验值。
+- **Todo-Widget-amd64.deb**：Ubuntu 24.04 x86_64 推荐，使用 `sudo apt install ./Todo-Widget-amd64.deb` 安装，再从 GNOME 应用列表打开。
+- **Todo-Widget-x86_64.AppImage**：Linux 便携版，使用 `chmod +x Todo-Widget-x86_64.AppImage` 后运行；Ubuntu 缺少 FUSE 时可安装 `libfuse2t64` 或使用 `--appimage-extract-and-run`。
+- **SHA256SUMS.txt**：四个 Windows / Linux 发布文件的 SHA-256 校验值。
 
-需要 Windows 11 x64 Build 22000+ 与 WebView2 Evergreen Runtime。缺少运行时可从 [Microsoft 官网](https://developer.microsoft.com/microsoft-edge/webview2/) 安装。发布文件暂未进行代码签名。
+Windows 需要 Windows 11 x64 Build 22000+ 与 WebView2 Evergreen Runtime。缺少运行时可从 [Microsoft 官网](https://developer.microsoft.com/microsoft-edge/webview2/) 安装。Ubuntu 需要 WebKitGTK、PulseAudio / PipeWire 音频接口和 XWayland，`.deb` 会声明所需运行依赖。发布文件暂未进行代码签名。
 
 ## 功能
 
