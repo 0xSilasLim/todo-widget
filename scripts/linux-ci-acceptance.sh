@@ -20,4 +20,8 @@ wm_pid=$!
 trap 'kill "$pulse_pid" "$wm_pid" 2>/dev/null || true' EXIT
 export NO_PROXY="${NO_PROXY:-},127.0.0.1,localhost"
 export WEBKIT_DISABLE_DMABUF_RENDERER=1
+# The virtual desktop has no user proxy/network settings service. Keep GIO
+# from probing host desktop modules; this app has no remote content or API.
+export GIO_USE_PROXY_RESOLVER=dummy
+export GIO_USE_NETWORK_MONITOR=base
 python3 scripts/linux-acceptance.py
