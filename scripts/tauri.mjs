@@ -2,15 +2,15 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { resolve, delimiter } from 'node:path'
 
-if (process.platform !== 'win32') {
-  console.error('Todo Widget only supports Windows 11.')
+if (!['win32', 'linux'].includes(process.platform)) {
+  console.error('Todo Widget supports Windows 11 and Linux.')
   process.exit(1)
 }
 
 const root = resolve(import.meta.dirname, '..')
 const localCargo = resolve(root, '.tooling/cargo')
 const env = { ...process.env }
-if (existsSync(resolve(localCargo, 'bin/cargo.exe'))) {
+if (process.platform === 'win32' && existsSync(resolve(localCargo, 'bin/cargo.exe'))) {
   env.CARGO_HOME = localCargo
   env.RUSTUP_HOME = resolve(root, '.tooling/rustup')
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? 'Path'

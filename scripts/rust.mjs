@@ -6,7 +6,7 @@ const root = resolve(import.meta.dirname, '..')
 const env = { ...process.env }
 const cargoHome = resolve(root, '.tooling/cargo')
 let cargo = 'cargo'
-if (existsSync(resolve(cargoHome, 'bin/cargo.exe'))) {
+if (process.platform === 'win32' && existsSync(resolve(cargoHome, 'bin/cargo.exe'))) {
   cargo = resolve(cargoHome, 'bin/cargo.exe')
   env.CARGO_HOME = cargoHome
   env.RUSTUP_HOME = resolve(root, '.tooling/rustup')

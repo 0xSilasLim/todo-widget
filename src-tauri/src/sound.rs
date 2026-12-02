@@ -1,29 +1,14 @@
-use std::{ffi::c_void, ptr};
+#[cfg(target_os = "windows")]
+#[path = "sound_windows.rs"]
+mod platform;
+#[cfg(target_os = "linux")]
+#[path = "sound_linux.rs"]
+mod platform;
 
 const CHIME: &[u8] = include_bytes!("../assets/reminder.wav");
-const SND_ASYNC: u32 = 0x0001;
-const SND_NODEFAULT: u32 = 0x0002;
-const SND_MEMORY: u32 = 0x0004;
-
-#[link(name = "winmm")]
-unsafe extern "system" {
-    fn PlaySoundW(sound: *const u16, module: *mut c_void, flags: u32) -> i32;
-}
 
 pub(crate) fn play() -> Result<(), String> {
-    // SAFETY: SND_MEMORY interprets the pointer as a WAV buffer, not UTF-16.
-    // The embedded immutable buffer lives for the entire asynchronous playback.
-    // This uses ordinary app audio, independently of Windows toast settings.
-    let started = unsafe {
-        PlaySoundW(
-            CHIME.as_ptr().cast(),
-            ptr::null_mut(),
-            SND_ASYNC | SND_MEMORY | SND_NODEFAULT,
-        )
-    };
-    if started == 0 {
-        return Err("无法播放提醒提示音，请检查音频设备是否可用。".into());
-    }
+    platform::play()?;
     #[cfg(debug_assertions)]
     eprintln!("[reminder-audio] started");
     Ok(())
@@ -79,9 +64,10 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Audible diagnostic: requires a Windows audio device"]
+    #[ignore = "Audible diagnostic: requires a desktop audio output"]
     fn plays_two_short_chimes() {
         play().unwrap();
+        #[cfg(target_os = "windows")]
         std::thread::sleep(std::time::Duration::from_millis(1600));
     }
 }

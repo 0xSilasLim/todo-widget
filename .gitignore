@@ -6,3 +6,4 @@ src-tauri/gen/
 artifacts/
 release/
 *.log
+__pycache__/

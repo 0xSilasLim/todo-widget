@@ -1,5 +1,5 @@
-#[cfg(not(target_os = "windows"))]
-compile_error!("Todo Widget only supports Windows 11.");
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+compile_error!("Todo Widget supports Windows 11 and Linux.");
 
 mod geometry;
 mod persistence;
@@ -69,6 +69,11 @@ fn start_resize(
 }
 
 pub fn run() {
+    // GNOME's native Wayland protocol does not allow global window placement.
+    // Select X11/XWayland for this process before GTK or any app threads start.
+    #[cfg(target_os = "linux")]
+    std::env::set_var("GDK_BACKEND", "x11");
+
     let context = tauri::generate_context!();
     // Native acceptance runs use an isolated profile. This override is compiled
     // out of release builds and does not expose any additional renderer APIs.
@@ -94,6 +99,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_store::Builder::default().build())
         .setup(|app| {
+            #[cfg(target_os = "windows")]
             if windows_version::OsVersion::current().build < 22000 {
                 return Err("Todo Widget 仅支持 Windows 11（Build 22000 及以上）".into());
             }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -15,7 +15,18 @@ if (process.env.GITHUB_REF_TYPE === 'tag') {
   assert.equal(process.env.GITHUB_REF_NAME, `v${version}`, 'Release tag must match the app version')
 }
 
-const files = [
+assert.equal(process.arch, 'x64', 'Release packaging currently targets x86_64')
+assert.ok(['win32', 'linux'].includes(process.platform), 'Unsupported release platform')
+function linuxBundle(directory, extension) {
+  const base = resolve(root, 'src-tauri/target/release/bundle', directory)
+  const matches = readdirSync(base).filter(name => name.includes(`_${version}_`) && name.endsWith(extension))
+  assert.equal(matches.length, 1, `Expected one ${extension} bundle for v${version}`)
+  return resolve(base, matches[0])
+}
+const files = process.platform === 'linux' ? [
+  [linuxBundle('deb', '.deb'), 'Todo-Widget-amd64.deb'],
+  [linuxBundle('appimage', '.AppImage'), 'Todo-Widget-x86_64.AppImage'],
+] : [
   ['src-tauri/target/release/todo-widget.exe', 'todo-widget.exe'],
   [`src-tauri/target/release/bundle/nsis/Todo Widget_${version}_x64-setup.exe`, 'Todo-Widget-x64-setup.exe'],
 ]

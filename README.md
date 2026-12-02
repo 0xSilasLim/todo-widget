@@ -1,6 +1,6 @@
 # Todo Widget
 
-放在 Windows 11 桌面上的轻量待办便笺。随手记录、勾选完成，关闭后再打开，清单和窗口设置都会恢复。基于 Tauri 2、Vue 3 和 TypeScript，数据保存在本机，无需账号。
+放在 Windows 11 或 Ubuntu 24.04 + GNOME 桌面上的轻量待办便笺。随手记录、勾选完成，关闭后再打开，清单和窗口设置都会恢复。基于 Tauri 2、Vue 3 和 TypeScript，数据保存在本机，无需账号。
 
 主界面采用平面列表，数量只在分类页签显示。正文用满任务行右侧空间，提醒、编辑和删除按钮放在正文末尾靠右，悬停或用键盘聚焦任务时出现。底部始终只显示输入框和加号，已设置的截止时间保持可见。
 
@@ -18,13 +18,32 @@
 
 ## 下载与安装
 
-支持 **Windows 11 x64，Build 22000 及以上**，需要 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。Windows 11 通常已包含该运行时；启动提示缺少 WebView2 时，请从 Microsoft 官网安装 Evergreen Runtime。
+支持 **Windows 11 x64，Build 22000 及以上**和 **Ubuntu 24.04 x86_64 + GNOME**。Windows 使用 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，Ubuntu 使用 WebKitGTK。
 
 | 文件 | 用途 |
 | --- | --- |
 | [Todo-Widget-x64-setup.exe](https://github.com/0xSilasLim/todo-widget/releases/latest/download/Todo-Widget-x64-setup.exe) | 推荐。安装到当前 Windows 用户，之后从开始菜单启动。 |
 | [todo-widget.exe](https://github.com/0xSilasLim/todo-widget/releases/latest/download/todo-widget.exe) | 免安装版。放到固定目录，直接双击运行。 |
-| [SHA256SUMS.txt](https://github.com/0xSilasLim/todo-widget/releases/latest/download/SHA256SUMS.txt) | 两个发布文件的 SHA-256 校验值。 |
+| [Todo-Widget-amd64.deb](https://github.com/0xSilasLim/todo-widget/releases/latest/download/Todo-Widget-amd64.deb) | Ubuntu 推荐，安装后从应用列表打开。 |
+| [Todo-Widget-x86_64.AppImage](https://github.com/0xSilasLim/todo-widget/releases/latest/download/Todo-Widget-x86_64.AppImage) | Linux 便携包，赋予执行权限后运行。 |
+| [SHA256SUMS.txt](https://github.com/0xSilasLim/todo-widget/releases/latest/download/SHA256SUMS.txt) | Windows 和 Linux 发布文件的 SHA-256 校验值。 |
+
+Ubuntu 推荐下载 `.deb` 后，在下载目录运行：
+
+```bash
+sudo apt install ./Todo-Widget-amd64.deb
+```
+
+安装器会拉取 WebKitGTK、音频客户端库和 XWayland。GNOME 默认 Wayland 会话中，本应用通过 XWayland 运行，以支持自由定位、拖动和置顶；无需切换整个桌面会话，也不修改全局桌面设置。
+
+使用 AppImage 时：
+
+```bash
+chmod +x Todo-Widget-x86_64.AppImage
+./Todo-Widget-x86_64.AppImage
+```
+
+Ubuntu 24.04 若提示缺少 FUSE，可安装 `libfuse2t64`，或使用 `./Todo-Widget-x86_64.AppImage --appimage-extract-and-run`。便携包同样需要桌面的 WebKitGTK、`libpulse0` 和 XWayland；优先使用 `.deb` 可自动处理依赖。
 
 1. 下载上面的安装包，或前往 [Releases](https://github.com/0xSilasLim/todo-widget/releases) 选择版本。
 2. 双击安装包完成安装，再从开始菜单打开 **Todo Widget**。
@@ -95,16 +114,21 @@ DDL 为可选项，保存的是明确的时间点，按 Windows 本地时区输�
 任务和设置通过 Tauri Store 保存在：
 
 ```text
-%APPDATA%\com.local.todowidget\widget.json
+Windows: %APPDATA%\com.local.todowidget\widget.json
+Linux:   ~/.local/share/com.local.todowidget/widget.json
 ```
 
-退出应用后，复制这个文件即可备份。恢复时先退出应用，再将备份放回相同位置。免安装版的数据同样存放在这里，不保存在 EXE 旁边。
+退出应用后，复制这个文件即可备份。Linux 设置了 `XDG_DATA_HOME` 时使用该目录下的 `com.local.todowidget/widget.json`。恢复时先退出应用，再将备份放回相同位置；两平台使用相同任务格式。便携包的数据同样存放在用户目录中。
 
 保存失败时，界面会显示重试入口并阻止退出，保留当前尚未保存的操作。当前版本没有账号系统、云同步、后端 API、系统托盘或开机自启。
 
 ## 开发与构建
 
-开发环境需要 Windows 11、Node.js 24 LTS、Rust stable MSVC，以及 Visual Studio 2022 的 C++ 构建工具和 Windows SDK。详细环境说明见 [Tauri Windows 开发前置条件](https://v2.tauri.app/start/prerequisites/#windows)。
+共同需要 Node.js 24 LTS 和 Rust stable。Windows 另需 MSVC、Visual Studio 2022 C++ 构建工具和 Windows SDK。Ubuntu 24.04 先安装构建依赖：
+
+```bash
+sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libpulse-dev pkg-config patchelf
+```
 
 ```powershell
 git clone https://github.com/0xSilasLim/todo-widget.git
@@ -149,7 +173,7 @@ npm run test:single-instance
 
 ### 发布新版本
 
-[Windows Release 工作流](.github/workflows/release.yml) 会在推送 `v*` 标签后，执行前端测试、Rust 测试、Clippy 和 Windows x64 构建，然后创建 GitHub Release 并上传三个发布文件。
+[Desktop Release 工作流](.github/workflows/release.yml) 并行构建 Windows x64 与 Ubuntu 24.04 x86_64，运行前端测试、Rust 测试、Clippy 和 Linux 原生 WebKitGTK / 音频验收。只有两平台都成功才发布，并合并四个安装 / 便携包的校验清单。也可通过 workflow_dispatch 运行；选择 publish 后，在全部检查通过时为当前提交创建版本标签与 Release。
 
 1. 更新 `package.json` / `package-lock.json`、`src-tauri/Cargo.toml` / `Cargo.lock` 和 `src-tauri/tauri.conf.json` 中的版本。
 2. 更新 [RELEASE_NOTES.md](RELEASE_NOTES.md)，提交改动。

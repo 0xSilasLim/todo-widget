@@ -1,6 +1,12 @@
-name: Windows Release
+name: Desktop Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release after both platforms pass
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -13,13 +19,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-2025
-    timeout-minutes: 30
-    permissions:
-      contents: write
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            platform: windows-x64
+          - os: ubuntu-24.04
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       RUSTUP_TOOLCHAIN: stable
+      APPIMAGE_EXTRACT_AND_RUN: '1'
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
@@ -28,6 +41,15 @@ jobs:
           cache: npm
       - name: Install Rust toolchain
         run: rustup toolchain install stable --profile minimal --component clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          cache-on-failure: true
+      - name: Install Ubuntu build and native test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev librsvg2-dev libayatana-appindicator3-dev patchelf libssl-dev libpulse-dev libdbus-1-dev pkg-config webkit2gtk-driver xvfb openbox x11-utils xdotool pulseaudio pulseaudio-utils dbus-x11 fonts-noto-cjk
       - name: Install frontend dependencies
         run: npm ci
       - name: Frontend tests
@@ -36,21 +58,69 @@ jobs:
         run: npm run test:rust -- --locked
       - name: Rust lint
         run: npm run check:rust
-      - name: Build Windows x64 app and installer
+      - name: Build Linux native acceptance app
+        if: runner.os == 'Linux'
+        run: npm run tauri -- build --debug --no-bundle -- --locked
+      - name: Linux native WebKitGTK and audio acceptance
+        if: runner.os == 'Linux'
+        run: |
+          cargo install tauri-driver --version 2.2.0 --locked
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash scripts/linux-ci-acceptance.sh
+      - name: Save Linux acceptance evidence
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: linux-native-acceptance
+          path: artifacts/linux-ci/
+          if-no-files-found: ignore
+      - name: Build desktop app and installers
         run: npm run desktop:build -- --ci -- --locked
       - name: Prepare release files and verify version
         run: npm run release:prepare
+      - name: Verify Ubuntu package dependencies and AppImage contents
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb --info release/Todo-Widget-amd64.deb
+          dpkg-deb --contents release/Todo-Widget-amd64.deb
+          test "$(dpkg-deb -f release/Todo-Widget-amd64.deb Architecture)" = amd64
+          test "$(dpkg-deb -f release/Todo-Widget-amd64.deb Version)" = "$(node -p 'require("./package.json").version')"
+          chmod +x release/Todo-Widget-x86_64.AppImage
+          cd artifacts
+          env -u APPIMAGE_EXTRACT_AND_RUN ../release/Todo-Widget-x86_64.AppImage --appimage-extract > appimage-contents.log
+          test -x squashfs-root/AppRun
       - name: Save release build artifacts
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: todo-widget-windows-x64
+          name: todo-widget-${{ matrix.platform }}
           path: release/*
           if-no-files-found: error
           retention-days: 14
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v7
+        with:
+          name: todo-widget-windows-x64
+          path: collected/windows-x64
+      - uses: actions/download-artifact@v7
+        with:
+          name: todo-widget-linux-x64
+          path: collected/linux-x64
+      - name: Verify and merge platform assets
+        run: node scripts/collect-release.mjs
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
+        shell: bash
         run: |
-          $assets = @(Get-ChildItem -LiteralPath release -File | ForEach-Object FullName)
-          gh release create "$env:GITHUB_REF_NAME" @assets --verify-tag --latest --title "Todo Widget $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          tag="v$(node -p 'require("./package.json").version')"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "$tag"; fi
+          gh release create "$tag" release/* --target "$GITHUB_SHA" --latest --title "Todo Widget $tag" --notes-file RELEASE_NOTES.md
