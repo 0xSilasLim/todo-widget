@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import socket
 import subprocess
 import time
@@ -42,13 +41,11 @@ class Driver:
     session = None
 
     def __init__(self):
-        self.http = http.client.HTTPConnection('127.0.0.1', 4444, timeout=35)
+        self.http = http.client.HTTPConnection('127.0.0.1', 4445, timeout=35)
 
     def request(self, method, route, data=None):
         if self.session:
             route = f'/session/{self.session}{route}'
-        # Keep the proxy connection alive; urllib forces Connection: close,
-        # which WebKitWebDriver's upstream HTTP connection cannot reuse.
         self.http.request(method, route, body=None if data is None else json.dumps(data).encode(),
                           headers={'Content-Type': 'application/json'})
         response = self.http.getresponse()
@@ -59,7 +56,9 @@ class Driver:
 
     def start(self):
         result = self.request('POST', '/session', {
-            'capabilities': {'alwaysMatch': {'tauri:options': {'application': str(APP)}}}})
+            'capabilities': {'alwaysMatch': {
+                'browserName': 'MiniBrowser',
+                'webkitgtk:browserOptions': {'binary': str(APP)}}}})
         self.session = result['sessionId']
         self.request('POST', '/timeouts', {'script': 20000, 'implicit': 0})
         wait_for(lambda: self.js("return document.querySelector('#new-todo')?.disabled === false"))
@@ -155,14 +154,14 @@ try:
     wait_for(lambda: 'WINDOW' in command('xprop', '-root', '_NET_SUPPORTING_WM_CHECK'))
     env = {**os.environ, 'TODO_WIDGET_TEST_DATA_DIR': str(PROFILE), 'TAURI_WEBVIEW_AUTOMATION': 'true', 'RUST_BACKTRACE': '1'}
     log = (OUT / 'driver.log').open('w')
-    native_driver = OUT / 'webkit-driver'
-    native_driver.write_text('#!/bin/sh\nexec /usr/bin/WebKitWebDriver "$@" >> ' + shlex.quote(str(OUT / 'webkit-driver.log')) + ' 2>&1\n')
-    native_driver.chmod(0o755)
-    server = subprocess.Popen(['tauri-driver', '--native-driver', str(native_driver)], env=env, stdout=log, stderr=log)
+    # WebKitWebDriver launches Wry's automation-enabled GTK view directly.
+    # This is the same native driver/capability used by tauri-driver, without
+    # the extra HTTP proxy between the test client and WebKitGTK.
+    server = subprocess.Popen(['WebKitWebDriver', '--port=4445', '--host=127.0.0.1'],
+                              env=env, stdout=log, stderr=log)
     def ready():
-        for port in (4444, 4445):
-            with socket.create_connection(('127.0.0.1', port), timeout=1):
-                pass
+        with socket.create_connection(('127.0.0.1', 4445), timeout=1):
+            pass
         return True
     wait_for(ready)
     driver.start()

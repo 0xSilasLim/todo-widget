@@ -64,7 +64,6 @@ jobs:
       - name: Linux native WebKitGTK and audio acceptance
         if: runner.os == 'Linux'
         run: |
-          cargo install tauri-driver --version 2.2.0 --locked
           xvfb-run -a -s '-screen 0 1280x900x24' dbus-run-session -- bash scripts/linux-ci-acceptance.sh
       - name: Save Linux acceptance evidence
         if: always() && runner.os == 'Linux'
