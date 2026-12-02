@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import time
 import urllib.error
@@ -148,9 +149,12 @@ server = None
 try:
     check_audio()
     wait_for(lambda: 'WINDOW' in command('xprop', '-root', '_NET_SUPPORTING_WM_CHECK'))
-    env = {**os.environ, 'TODO_WIDGET_TEST_DATA_DIR': str(PROFILE), 'TAURI_WEBVIEW_AUTOMATION': 'true'}
+    env = {**os.environ, 'TODO_WIDGET_TEST_DATA_DIR': str(PROFILE), 'TAURI_WEBVIEW_AUTOMATION': 'true', 'RUST_BACKTRACE': '1'}
     log = (OUT / 'driver.log').open('w')
-    server = subprocess.Popen(['tauri-driver'], env=env, stdout=log, stderr=log)
+    native_driver = OUT / 'webkit-driver'
+    native_driver.write_text('#!/bin/sh\nexec /usr/bin/WebKitWebDriver "$@" >> ' + shlex.quote(str(OUT / 'webkit-driver.log')) + ' 2>&1\n')
+    native_driver.chmod(0o755)
+    server = subprocess.Popen(['tauri-driver', '--native-driver', str(native_driver)], env=env, stdout=log, stderr=log)
     wait_for(lambda: urllib.request.urlopen('http://127.0.0.1:4444/status', timeout=1).status == 200)
     driver.start()
     window = wait_for(lambda: windows())[0]

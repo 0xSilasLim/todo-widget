@@ -8,6 +8,7 @@ export XDG_RUNTIME_DIR
 XDG_RUNTIME_DIR="$(mktemp -d -t todo-widget-ci-XXXXXX)"
 chmod 700 "$XDG_RUNTIME_DIR"
 mkdir -p "$XDG_RUNTIME_DIR/pulse"
+dbus-update-activation-environment DISPLAY XAUTHORITY XDG_RUNTIME_DIR
 export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
 pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no \
   --load="module-native-protocol-unix socket=$XDG_RUNTIME_DIR/pulse/native" \
