@@ -1,8 +1,6 @@
 """Native Linux/WebKitGTK acceptance in an isolated X11 display and audio sink."""
-import array
 import base64
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -10,6 +8,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+import wave
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'artifacts/linux-ci'
@@ -134,24 +133,14 @@ def check_audio():
         finally:
             capture.terminate()
             capture.wait(timeout=5)
-    samples = array.array('h')
-    samples.frombytes((OUT / 'audio.pcm').read_bytes())
-    block = 882  # 20ms at 44.1kHz
-    active = []
-    for index in range(0, len(samples) - block, block):
-        rms = math.sqrt(sum(sample * sample for sample in samples[index:index + block]) / block)
-        active.append(rms > 200)
-    runs = []
-    for index, value in enumerate(active):
-        if value and (index == 0 or not active[index - 1]):
-            runs.append([index, index + 1])
-        elif value:
-            runs[-1][1] = index + 1
-    assert len(runs) == 2, runs
-    assert all(.35 <= (end - start) * .02 <= .7 for start, end in runs), runs
-    assert .10 <= (runs[1][0] - runs[0][1]) * .02 <= .25, runs
-    REPORT['audioBurstsSeconds'] = [[start * .02, end * .02] for start, end in runs]
-    REPORT['checks'].append('Linux native audio produces two captured chimes with a short silent gap; no toast')
+    with wave.open(str(ROOT / 'src-tauri/assets/reminder.wav'), 'rb') as reference:
+        pcm = reference.readframes(reference.getnframes())
+        duration = reference.getnframes() / reference.getframerate()
+    captured = (OUT / 'audio.pcm').read_bytes()
+    assert captured.count(pcm) == 1, 'Captured audio must contain exactly one complete embedded double chime'
+    REPORT['audioExactPcmMatched'] = True
+    REPORT['audioDurationSeconds'] = duration
+    REPORT['checks'].append('Linux audio loopback matches the complete 1.35s embedded double chime byte for byte, once; no toast')
 
 
 driver = Driver()
@@ -211,6 +200,10 @@ try:
     driver.settled()
     REPORT['checks'].append('Native reminder persists its sent record; completion and restore work')
 
+    command('xdotool', 'windowsize', window, '400', '500')
+    command('xdotool', 'windowmove', window, '620', '60')
+    moved = {'X': 620, 'Y': 60, 'WIDTH': 400, 'HEIGHT': 500}
+    wait_for(lambda: geometry(window) == moved)
     driver.click('[aria-label="窗口设置"]')
     driver.click('#always-on-top')
     wait_for(lambda: '_NET_WM_STATE_ABOVE' not in command('xprop', '-id', window, '_NET_WM_STATE'))
@@ -218,15 +211,18 @@ try:
     driver.click('#lock-position')
     driver.settled()
     assert driver.js("return getComputedStyle(document.querySelector('.widget')).opacity") == '1'
+    assert driver.js("return getComputedStyle(document.querySelector('.setting-row strong')).opacity") == '1'
     assert driver.js("return getComputedStyle(document.querySelector('.widget')).backgroundColor.endsWith('0.2)')")
     assert not driver.invoke('start_drag')['ok']
     assert not driver.invoke('start_resize', {'direction': 'SouthEast'})['ok']
     assert not driver.invoke('plugin:store|load', {'path': 'unauthorized.json'})['ok']
-    REPORT['checks'].append('Native topmost switch, background alpha with opaque text, lock and capability rejection')
+    REPORT['checks'].append('Native move/resize, topmost switch, background alpha with opaque text, lock and capability rejection')
 
+    driver.click('[aria-label="最小化"]')
+    wait_for(lambda: not windows())
     duplicate = subprocess.Popen([str(APP)], env=env, stdout=log, stderr=log)
     assert duplicate.wait(timeout=10) == 0
-    assert windows() == [window]
+    wait_for(lambda: windows() == [window])
     before = store()
     try:
         driver.click('.close-button')
@@ -240,9 +236,10 @@ try:
     assert store()['todos'] == before['todos']
     assert store()['settings'] == before['settings']
     assert store()['taskReminders'] == before['taskReminders']
+    assert geometry(windows()[0]) == moved
     assert driver.js("return document.querySelector('.todo-text').textContent") == 'Ubuntu 上的清爽待办'
     driver.screenshot('linux-restarted.png')
-    REPORT['checks'].append('Single instance and full restart retain tasks, DDL, reminder record and appearance/window settings')
+    REPORT['checks'].append('Repeated launch restores the minimized single instance; full restart retains tasks, DDL, reminder record, appearance and moved/resized geometry')
     REPORT['passed'] = True
 except Exception as error:
     REPORT['passed'] = False
