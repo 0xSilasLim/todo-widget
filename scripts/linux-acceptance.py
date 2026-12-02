@@ -1,14 +1,14 @@
 """Native Linux/WebKitGTK acceptance in an isolated X11 display and audio sink."""
 import base64
+import http.client
 import json
 import os
 from pathlib import Path
 import re
 import shlex
+import socket
 import subprocess
 import time
-import urllib.error
-import urllib.request
 import wave
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,17 +41,21 @@ def command(*args):
 class Driver:
     session = None
 
+    def __init__(self):
+        self.http = http.client.HTTPConnection('127.0.0.1', 4444, timeout=35)
+
     def request(self, method, route, data=None):
         if self.session:
             route = f'/session/{self.session}{route}'
-        request = urllib.request.Request('http://127.0.0.1:4444' + route,
-                                         data=None if data is None else json.dumps(data).encode(),
-                                         headers={'Content-Type': 'application/json'}, method=method)
-        try:
-            with urllib.request.urlopen(request, timeout=35) as response:
-                return json.load(response).get('value')
-        except urllib.error.HTTPError as error:
-            raise RuntimeError(error.read().decode()) from error
+        # Keep the proxy connection alive; urllib forces Connection: close,
+        # which WebKitWebDriver's upstream HTTP connection cannot reuse.
+        self.http.request(method, route, body=None if data is None else json.dumps(data).encode(),
+                          headers={'Content-Type': 'application/json'})
+        response = self.http.getresponse()
+        body = response.read().decode()
+        if response.status >= 400:
+            raise RuntimeError(body)
+        return json.loads(body).get('value')
 
     def start(self):
         result = self.request('POST', '/session', {
@@ -155,7 +159,12 @@ try:
     native_driver.write_text('#!/bin/sh\nexec /usr/bin/WebKitWebDriver "$@" >> ' + shlex.quote(str(OUT / 'webkit-driver.log')) + ' 2>&1\n')
     native_driver.chmod(0o755)
     server = subprocess.Popen(['tauri-driver', '--native-driver', str(native_driver)], env=env, stdout=log, stderr=log)
-    wait_for(lambda: urllib.request.urlopen('http://127.0.0.1:4444/status', timeout=1).status == 200)
+    def ready():
+        for port in (4444, 4445):
+            with socket.create_connection(('127.0.0.1', port), timeout=1):
+                pass
+        return True
+    wait_for(ready)
     driver.start()
     window = wait_for(lambda: windows())[0]
     initial = geometry(window)
